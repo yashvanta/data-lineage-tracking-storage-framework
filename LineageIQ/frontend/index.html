@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>DataLineage — Tracking Framework</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css"/>
+</head>
+<body>
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-mark"><div class="logo-icon">🔗</div>DataLineage</div>
+      <div class="logo-sub">Lineage Tracking v1.0</div>
+    </div>
+    <nav class="nav">
+      <div class="nav-section">
+        <div class="nav-label">Overview</div>
+        <div class="nav-item active" onclick="navigate('dashboard')"><span class="icon">◈</span>Dashboard</div>
+        <div class="nav-item"        onclick="navigate('graph')">    <span class="icon">⬡</span>Lineage Graph</div>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">Catalog</div>
+        <div class="nav-item" onclick="navigate('assets')">    <span class="icon">⊞</span>Data Assets</div>
+        <div class="nav-item" onclick="navigate('sources')">   <span class="icon">◉</span>Data Sources</div>
+        <div class="nav-item" onclick="navigate('transforms')"><span class="icon">⟳</span>Transformations</div>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">Operations</div>
+        <div class="nav-item" onclick="navigate('runs')">    <span class="icon">▷</span>Run History<span class="badge warn" id="badge-running" style="display:none">●</span></div>
+        <div class="nav-item" onclick="navigate('quality')"><span class="icon">✓</span>Data Quality</div>
+        <div class="nav-item" onclick="navigate('audit')">  <span class="icon">≡</span>Audit Log</div>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <span class="status-dot"></span>API Connected
+      <div style="margin-top:5px;font-size:10px;color:var(--text3)">Refreshed: <span id="last-refresh">—</span></div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <div class="page-title" id="topbar-title">Dashboard</div>
+        <div class="breadcrumb">DataLineage / <span id="topbar-crumb">Overview</span></div>
+      </div>
+      <div class="search-wrap">
+        <div class="search-box">
+          <span style="color:var(--text3)">⌕</span>
+          <input type="text" id="global-search" placeholder="Search assets, transforms…" oninput="globalSearch(this.value)"/>
+        </div>
+        <div id="search-results"></div>
+      </div>
+      <button class="btn btn-primary" onclick="Modal.openAsset()">+ Add Asset</button>
+    </div>
+
+    <!-- PAGES -->
+    <div id="page-dashboard"  class="page active content"></div>
+    <div id="page-graph"      class="page content" style="padding:0"></div>
+    <div id="page-assets"     class="page content"></div>
+    <div id="page-sources"    class="page content"></div>
+    <div id="page-transforms" class="page content"></div>
+    <div id="page-runs"       class="page content"></div>
+    <div id="page-quality"    class="page content"></div>
+    <div id="page-audit"      class="page content"></div>
+  </div>
+</div>
+
+<!-- DETAIL PANEL -->
+<div id="detail-panel" class="detail-panel">
+  <div class="panel-header">
+    <div>
+      <div id="panel-title"    style="font-size:15px;font-weight:600">Details</div>
+      <div id="panel-subtitle" style="font-size:12px;color:var(--text3);margin-top:2px"></div>
+    </div>
+    <span class="panel-close" onclick="Panel.close()">✕</span>
+  </div>
+  <div id="panel-tabs"  class="tabs"></div>
+  <div id="panel-body"  class="panel-body"><div class="loading">Select an item…</div></div>
+</div>
+
+<!-- ADD ASSET MODAL -->
+<div class="modal-overlay" id="modal-asset">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">Add New Data Asset</div><span class="modal-close" onclick="Modal.close('modal-asset')">✕</span></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Asset Name *</label><input class="form-control" id="a-name" placeholder="e.g. fact_orders"/></div>
+        <div class="form-group"><label class="form-label">Type *</label>
+          <select class="form-control" id="a-type">
+            <option value="table">Table</option><option value="view">View</option><option value="file">File</option>
+            <option value="dataset">Dataset</option><option value="report">Report</option><option value="model">Model</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Schema / Layer</label><input class="form-control" id="a-schema" placeholder="e.g. warehouse"/></div>
+        <div class="form-group"><label class="form-label">Classification</label>
+          <select class="form-control" id="a-class">
+            <option value="internal">Internal</option><option value="public">Public</option>
+            <option value="confidential">Confidential</option><option value="restricted">Restricted</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group"><label class="form-label">Owner</label><input class="form-control" id="a-owner" placeholder="team@company.com"/></div>
+      <div class="form-group"><label class="form-label">Description</label><textarea class="form-control" id="a-desc" placeholder="What does this asset contain?"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="Modal.close('modal-asset')">Cancel</button>
+      <button class="btn btn-primary" onclick="Modal.saveAsset()">Create Asset</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD TRANSFORM MODAL -->
+<div class="modal-overlay" id="modal-transform">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">Add Transformation</div><span class="modal-close" onclick="Modal.close('modal-transform')">✕</span></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Name *</label><input class="form-control" id="t-name" placeholder="e.g. clean_orders"/></div>
+        <div class="form-group"><label class="form-label">Type *</label>
+          <select class="form-control" id="t-type">
+            <option value="etl">ETL</option><option value="dbt">dbt</option><option value="sql">SQL</option>
+            <option value="python">Python</option><option value="spark">Spark</option><option value="stored_proc">Stored Proc</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Tool</label><input class="form-control" id="t-tool" placeholder="e.g. dbt, Airflow"/></div>
+        <div class="form-group"><label class="form-label">Schedule (cron)</label><input class="form-control" id="t-schedule" placeholder="0 2 * * *"/></div>
+      </div>
+      <div class="form-group"><label class="form-label">Owner</label><input class="form-control" id="t-owner" placeholder="team@company.com"/></div>
+      <div class="form-group"><label class="form-label">Description</label><textarea class="form-control" id="t-desc"></textarea></div>
+      <div class="form-group"><label class="form-label">Logic / Code</label><textarea class="form-control" id="t-code" style="min-height:90px;font-family:'JetBrains Mono',monospace;font-size:12px" placeholder="SELECT ..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="Modal.close('modal-transform')">Cancel</button>
+      <button class="btn btn-primary" onclick="Modal.saveTransform()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/components/toast.js"></script>
+<script src="js/components/modal.js"></script>
+<script src="js/components/panel.js"></script>
+<script src="js/graph.js"></script>
+<script src="js/pages/dashboard.js"></script>
+<script src="js/pages/assets.js"></script>
+<script src="js/pages/sources.js"></script>
+<script src="js/pages/transforms.js"></script>
+<script src="js/pages/runs.js"></script>
+<script src="js/pages/quality.js"></script>
+<script src="js/pages/audit.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

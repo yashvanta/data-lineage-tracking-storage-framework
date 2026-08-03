@@ -1,0 +1,95 @@
+version: '3.8'
+services:
+  db:
+    image: mysql:8.0
+    container_name: lineage-db
+    environment:
+      MYSQL_ROOT_PASSWORD: lineage_secret
+      MYSQL_DATABASE:      lineage_db
+      MYSQL_USER:          lineage_user
+      MYSQL_PASSWORD:      lineage_secret
+    volumes:
+      - mysqldata:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
+      - ./database/seed/seed_data.sql:/docker-entrypoint-initdb.d/02_seed.sql
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD","mysqladmin","ping","-h","localhost","-u","root","-plineage_secret"]
+      interval: 10s
+      timeout:  5s
+      retries:  5
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: lineage-api
+    environment:
+      DB_HOST:     db
+      DB_PORT:     3306
+      DB_NAME:     lineage_db
+      DB_USER:     lineage_user
+      DB_PASSWORD: lineage_secret
+      PORT:        3001
+      NODE_ENV:    production
+      CORS_ORIGIN: http://localhost:3000
+    ports:
+      - "3001:3001"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    image: nginx:alpine
+    container_name: lineage-frontend
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  mysqldata:
+
+
+---
+
+## Files That Stay Exactly The Same
+
+These files have **zero changes** — copy them as-is from what was given before:
+
+backend/server.js
+backend/Dockerfile
+backend/routes/assets.js
+backend/routes/sources.js
+backend/routes/transformations.js
+backend/routes/lineage.js
+backend/routes/runs.js
+backend/routes/quality.js
+backend/routes/audit.js
+backend/routes/search.js
+backend/middleware/errorHandler.js
+backend/middleware/audit.js
+backend/utils/helpers.js
+frontend/index.html
+frontend/css/styles.css
+frontend/js/api.js
+frontend/js/app.js
+frontend/js/graph.js
+frontend/js/components/toast.js
+frontend/js/components/modal.js
+frontend/js/components/panel.js
+frontend/js/pages/dashboard.js
+frontend/js/pages/assets.js
+frontend/js/pages/sources.js
+frontend/js/pages/transforms.js
+frontend/js/pages/runs.js
+frontend/js/pages/quality.js
+frontend/js/pages/audit.js
+docs/IMPLEMENTATION.md
+.gitignore
+README.md
